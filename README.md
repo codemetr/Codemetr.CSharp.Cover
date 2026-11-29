@@ -1,6 +1,7 @@
 # Codemetr.CSharp.Cover
 
 [![ci](https://github.com/codemetr/Codemetr.CSharp.Cover/actions/workflows/ci.yml/badge.svg)](https://github.com/codemetr/Codemetr.CSharp.Cover/actions/workflows/ci.yml)
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/99e7a00083134f4682ba18c6ef3451e6)](https://app.codacy.com/gh/codemetr/Codemetr.CSharp.Cover/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
 C# test coverage per **type and member** for developers, automation and CI. It runs the tests with
 [Coverlet](https://github.com/coverlet-coverage/coverlet) (open source; xUnit, NUnit and MSTest on VSTest and on
