@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 - 2026-11-30
+
+- Add the Codacy grade badge to the packaged README.
+
 ## 0.1.2 - 2026-11-30
 
 - Share type-name normalization, XML report loading and solution project-path handling.
