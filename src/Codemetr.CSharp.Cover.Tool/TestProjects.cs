@@ -53,6 +53,11 @@ internal static class TestProjects
         var matcher = new Microsoft.Extensions.FileSystemGlobbing.Matcher(StringComparison.Ordinal);
         matcher.AddIncludePatterns(exclude);
         var projects = Candidates(root, target).Where(p => exclude.Count == 0 || !matcher.Match(Relative(root, p)).HasMatches).ToList();
+
+        // Different test projects can restore the same referenced project and write to its obj directory.
+        foreach (var project in projects)
+            RestoreIfNeeded(root, project, cancellationToken);
+
         var results = new TestProject?[projects.Count];
         Parallel.For(0, projects.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken },
             index => results[index] = Evaluate(root, projects[index], configuration, cancellationToken));
@@ -90,15 +95,18 @@ internal static class TestProjects
         }
     }
 
-    static TestProject? Evaluate(string root, string project, string configuration, CancellationToken cancellationToken)
+    static void RestoreIfNeeded(string root, string project, CancellationToken cancellationToken)
     {
         // Test SDK and runner packages set IsTestProject and IsTestingPlatformApplication from their props, which only exist after restore.
-        if (!File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(project)!, "obj", "project.assets.json")))
-        {
-            var restore = ProcessRunner.Run("dotnet", ["restore", project, "-nologo", "-v", "quiet"], root, cancellationToken);
-            if (restore.ExitCode != 0)
-                throw new CoverInputException(InputErrorCodes.InvalidConfig, $"Restore of {Relative(root, project)} failed: {restore.Tail(5)}");
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(project)!, "obj", "project.assets.json"))) return;
+        var restore = ProcessRunner.Run("dotnet", ["restore", project, "-nologo", "-v", "quiet"], root, cancellationToken);
+        if (restore.ExitCode != 0)
+            throw new CoverInputException(InputErrorCodes.InvalidConfig, $"Restore of {Relative(root, project)} failed: {restore.Tail(5)}");
+    }
+
+    static TestProject? Evaluate(string root, string project, string configuration, CancellationToken cancellationToken)
+    {
         var result = ProcessRunner.Run("dotnet", ["msbuild", project, "-nologo", $"-property:Configuration={configuration}",
             "-getProperty:IsTestProject", "-getProperty:IsTestingPlatformApplication", "-getProperty:TargetPath", "-getProperty:AssemblyName",
             "-getItem:PackageReference", "-getItem:ProjectReference"], root, cancellationToken);
