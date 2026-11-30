@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Codemetr.CSharp.Cover.Tests" />
+    <InternalsVisibleTo Include="Codemetr.CSharp.Cover.Tool" />
   </ItemGroup>
   <Import Project="../../eng/CodemetrCSharp.targets" />
 </Project>
