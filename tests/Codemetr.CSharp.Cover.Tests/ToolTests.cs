@@ -173,6 +173,50 @@ public sealed class ToolTests
     }
 
     [Fact]
+    public void BothSolutionFormatsResolveOnlyCSharpPathsFromTheSolutionDirectory()
+    {
+        using var dir = new TempDirectory();
+        dir.Write("tests/One/One.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <IsTestProject>true</IsTestProject>
+              </PropertyGroup>
+            </Project>
+            """);
+        dir.Write("solutions/Test.slnx", """
+            <Solution>
+              <Project Path="..\tests\One\One.csproj" />
+              <Project Path="Ignored.vbproj" />
+            </Solution>
+            """);
+        dir.Write("solutions/Test.sln", """
+            Microsoft Visual Studio Solution File, Format Version 12.00
+            Project("{A}") = "One", "..\tests\One\One.csproj", "{B}"
+            EndProject
+            Project("{A}") = "Ignored", "Ignored.vbproj", "{C}"
+            EndProject
+            """);
+        var solutionXml = Assert.Single(TestProjects.Discover(dir.Path, "solutions/Test.slnx", "Release", [], CancellationToken.None));
+        var solutionText = Assert.Single(TestProjects.Discover(dir.Path, "solutions/Test.sln", "Release", [], CancellationToken.None));
+        Assert.Equal("tests/One/One.csproj", solutionXml.Path);
+        Assert.Equal(solutionXml.Path, solutionText.Path);
+        Assert.Equal(solutionXml.AssemblyName, solutionText.AssemblyName);
+    }
+
+    [Theory]
+    [InlineData("Inner", true)]
+    [InlineData("Outer.Inner", true)]
+    [InlineData("N.Outer<Arg.With.Dot>.Inner<T>", true)]
+    [InlineData("With.Dot", false)]
+    public void TypeQueriesHandleNestedGenericArguments(string query, bool matches)
+    {
+        const string name = "N.Outer<Arg.With.Dot>.Inner<T>";
+        Assert.Equal(matches, TypeName.Matches(name, query));
+        Assert.Equal("Inner", TypeName.Simple(name));
+    }
+
+    [Fact]
     public async Task InputErrorsKeepTheReportContract()
     {
         using var dir = Repository();

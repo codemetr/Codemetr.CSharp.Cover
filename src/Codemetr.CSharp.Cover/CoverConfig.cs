@@ -154,7 +154,7 @@ public sealed record CoverConfig
         foreach (var rule in Overrides)
         {
             var fileMatches = rule.Files is null || Glob(rule.Files).Match(file).HasMatches;
-            var typeMatches = rule.Type is null || (type is not null && (type == rule.Type || StripGenerics(type) == rule.Type));
+            var typeMatches = rule.Type is null || (type is not null && (type == rule.Type || SourceTypeNames.StripGenerics(type) == rule.Type));
             if (fileMatches && typeMatches) rules = rules.Merge(rule.Rules);
         }
         return rules;
@@ -167,16 +167,4 @@ public sealed record CoverConfig
         return matcher;
     }
 
-    internal static string StripGenerics(string name)
-    {
-        var result = new System.Text.StringBuilder(name.Length);
-        var depth = 0;
-        foreach (var character in name)
-        {
-            if (character == '<') depth++;
-            else if (character == '>') depth--;
-            else if (depth == 0) result.Append(character);
-        }
-        return result.ToString();
-    }
 }

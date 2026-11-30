@@ -1,6 +1,3 @@
-using System.Xml;
-using System.Xml.Linq;
-
 namespace Codemetr.CSharp.Cover;
 
 /// <summary>Outcome counts of one test run.</summary>
@@ -19,13 +16,7 @@ public sealed record TestCounts(int Total, int Passed, int Failed, int Skipped)
     /// <summary>Reads the counters of a TRX file written by VSTest or Microsoft.Testing.Platform.</summary>
     public static TestCounts ReadTrx(string path)
     {
-        XDocument document;
-        try
-        {
-            using var stream = File.OpenRead(path);
-            document = XDocument.Load(XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }));
-        }
-        catch (XmlException e) { throw new InvalidDataException($"Test result file is not valid XML: {path}: {e.Message}"); }
+        var document = ReportXml.Read(path, "Test result file");
         var counters = document.Descendants().FirstOrDefault(e => e.Name.LocalName == "Counters")
             ?? throw new InvalidDataException($"Test result file has no counters: {path}");
         int Count(string name) => (int?)counters.Attribute(name) ?? 0;

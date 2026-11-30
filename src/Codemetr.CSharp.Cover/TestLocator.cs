@@ -35,7 +35,7 @@ public sealed class TestLocator
     public string? For(string fullType)
     {
         if (cache.TryGetValue(fullType, out var known)) return known;
-        var simple = CoverConfig.StripGenerics(fullType);
+        var simple = SourceTypeNames.StripGenerics(fullType);
         simple = simple[(simple.LastIndexOf('.') + 1)..];
         string? result = null;
         if (simple.Length > 0)

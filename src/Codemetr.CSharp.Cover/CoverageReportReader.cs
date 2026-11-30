@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using System.Xml;
 using System.Xml.Linq;
 
 namespace Codemetr.CSharp.Cover;
@@ -14,13 +13,7 @@ public static partial class CoverageReportReader
     /// <summary>Reads one report file. Source paths stay as the report wrote them (absolute where possible).</summary>
     public static (CoverageData Data, string Format) Read(string path)
     {
-        XDocument document;
-        try
-        {
-            using var stream = File.OpenRead(path);
-            document = XDocument.Load(XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }));
-        }
-        catch (XmlException e) { throw new InvalidDataException($"Coverage report is not valid XML: {path}: {e.Message}"); }
+        var document = ReportXml.Read(path, "Coverage report");
         return document.Root?.Name.LocalName switch
         {
             "coverage" => (ReadCobertura(document.Root), Cobertura),
@@ -75,18 +68,16 @@ public static partial class CoverageReportReader
             foreach (var method in module.Descendants("Method"))
             {
                 var fileRef = (string?)method.Element("FileRef")?.Attribute("uid") ?? "";
-                foreach (var point in method.Descendants("SequencePoint"))
-                    if (Locate(point, files, fileRef) is { } key)
-                    {
-                        var current = lines.GetValueOrDefault(key);
-                        lines[key] = (current.Hits + Math.Max(0, (int?)point.Attribute("vc") ?? 0), current.Covered, current.Total);
-                    }
-                foreach (var point in method.Descendants("BranchPoint"))
-                    if (Locate(point, files, fileRef) is { } key)
-                    {
-                        var current = lines.GetValueOrDefault(key);
-                        lines[key] = (current.Hits, current.Covered + (((int?)point.Attribute("vc") ?? 0) > 0 ? 1 : 0), current.Total + 1);
-                    }
+                var points = method.Descendants("SequencePoint").Concat(method.Descendants("BranchPoint"));
+                foreach (var point in points)
+                {
+                    if (Locate(point, files, fileRef) is not { } key) continue;
+                    var (hits, covered, total) = lines.GetValueOrDefault(key);
+                    var visits = (int?)point.Attribute("vc") ?? 0;
+                    lines[key] = point.Name == "SequencePoint"
+                        ? (hits + Math.Max(0, visits), covered, total)
+                        : (hits, covered + (visits > 0 ? 1 : 0), total + 1);
+                }
             }
             foreach (var ((file, line), (hits, covered, total)) in lines) data.Add(file, line, new LineHit(hits, covered, total));
         }

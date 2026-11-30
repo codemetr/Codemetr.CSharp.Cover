@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 - 2026-11-30
+
+- Share type-name normalization, XML report loading and solution project-path handling.
+- Simplify the OpenCover point reader and baseline debt matching.
+- Extend regression tests for missing OpenCover file references, nested generic
+  selectors and repeated debt in both comparison directions.
+
 ## 0.1.1 - 2026-10-29
 
 - Skipped tests of VSTest runs are counted: the TRX logger leaves `notExecuted` at 0 and records a skip only as

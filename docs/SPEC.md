@@ -1,6 +1,6 @@
 # codemetr-csharp-cover – specification
 
-Status: implemented as version 0.1.1, 2026-10-29. Section 0 lists where the implementation deliberately
+Status: implemented as version 0.1.2, 2026-11-30. Section 0 lists where the implementation deliberately
 differs from the first draft below; `README.md` is the user-facing reference.
 
 ## 0. Implementation decisions and findings
@@ -313,7 +313,7 @@ renamed.
 
 ```json
 {
-  "schema": 1, "tool": "codemetr-csharp-cover", "version": "0.1.1", "command": "check",
+  "schema": 1, "tool": "codemetr-csharp-cover", "version": "0.1.2", "command": "check",
   "passed": false, "complete": true,
   "provenance": {
     "source": "run", "head": "9f3c2e1", "dirty": true,

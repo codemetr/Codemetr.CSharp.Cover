@@ -66,18 +66,17 @@ internal static class TestProjects
         if (Directory.Exists(full)) return Enumerate(full).ToList();
         if (!File.Exists(full)) throw new CoverInputException(InputErrorCodes.Usage, $"Test target not found: {target}");
         var directory = System.IO.Path.GetDirectoryName(full)!;
-        return System.IO.Path.GetExtension(full).ToLowerInvariant() switch
+        var extension = System.IO.Path.GetExtension(full).ToLowerInvariant();
+        if (extension == ".csproj") return [full];
+        var projectPaths = extension switch
         {
-            ".csproj" => [full],
-            ".slnx" => XDocument.Load(full).Descendants("Project").Select(p => (string?)p.Attribute("Path")).OfType<string>()
-                .Where(p => p.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-                .Select(p => System.IO.Path.GetFullPath(p.Replace('\\', '/'), directory)).ToList(),
+            ".slnx" => XDocument.Load(full).Descendants("Project").Select(p => (string?)p.Attribute("Path")),
             ".sln" => File.ReadAllLines(full).Where(l => l.StartsWith("Project(", StringComparison.Ordinal))
-                .Select(l => l.Split(',').ElementAtOrDefault(1)?.Trim().Trim('"')).OfType<string>()
-                .Where(p => p.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-                .Select(p => System.IO.Path.GetFullPath(p.Replace('\\', '/'), directory)).ToList(),
+                .Select(l => l.Split(',').ElementAtOrDefault(1)?.Trim().Trim('"')),
             _ => throw new CoverInputException(InputErrorCodes.Usage, $"Test target must be a .sln, .slnx, .csproj or directory: {target}"),
         };
+        return projectPaths.OfType<string>().Where(path => path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            .Select(path => System.IO.Path.GetFullPath(path.Replace('\\', '/'), directory)).ToList();
     }
 
     static IEnumerable<string> Enumerate(string directory)
