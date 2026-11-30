@@ -16,28 +16,34 @@ internal static class DebtMatcher
             var higherWorse = CoverRuleIds.HigherIsWorse(group.First().Rule);
             var now = (higherWorse ? group.OrderByDescending(f => f.Value) : group.OrderBy(f => f.Value)).ToArray();
             var before = (higherWorse ? recorded[group.Key].OrderByDescending(d => d.Value) : recorded[group.Key].OrderBy(d => d.Value)).ToArray();
-            for (var index = 0; index < now.Length; index++)
+            var matched = Math.Min(now.Length, before.Length);
+            var direction = higherWorse ? 1 : -1;
+            for (var index = 0; index < matched; index++)
             {
-                if (index >= before.Length) { result.Add(now[index]); continue; }
-                var value = now[index].Value!.Value;
-                var worse = higherWorse ? value > before[index].Value + Epsilon : value < before[index].Value - Epsilon;
-                var better = higherWorse ? value < before[index].Value - Epsilon : value > before[index].Value + Epsilon;
-                result.Add(now[index] with { Status = worse ? Finding.Worsened : Finding.Baselined, BaselineValue = before[index].Value });
-                if (better) stale.Add(Stale(before[index], value, "Recorded violation improved; run 'codemetr-csharp-cover baseline' to tighten it."));
+                var finding = now[index];
+                var entry = before[index];
+                var value = finding.Value!.Value;
+                var orientedValue = direction * value;
+                var orientedBaseline = direction * entry.Value;
+                var status = orientedValue > orientedBaseline + Epsilon ? Finding.Worsened : Finding.Baselined;
+                result.Add(finding with { Status = status, BaselineValue = entry.Value });
+                if (orientedValue < orientedBaseline - Epsilon)
+                    stale.Add(Stale(entry, value, "Recorded violation improved; run 'codemetr-csharp-cover baseline' to tighten it."));
             }
-            foreach (var gone in before.Skip(now.Length))
+            result.AddRange(now.Skip(matched));
+            foreach (var gone in before.Skip(matched))
                 stale.Add(Stale(gone, null, "Recorded violation is fixed; run 'codemetr-csharp-cover baseline' to remove it."));
         }
         var violated = current.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
-        foreach (var group in recorded.Where(g => !violated.Contains(g.Key)))
-            foreach (var entry in group)
-            {
-                // A recorded member that is not measured in this run is not proven fixed.
-                var exists = model.Members.Any(m => m.Member.Type == entry.Type && (entry.Member is null || m.Member.Name == entry.Member))
-                    || (entry.Member is null && model.Types.Any(t => t.Type.FullName == entry.Type));
-                // In a complete run a member that is gone everywhere was removed; code hidden in unmeasured files is not.
-                if (exists || (input.Complete && !input.DeclaredInUnmeasuredCode(entry.Type))) stale.Add(Stale(entry, null, "Recorded violation is fixed; run 'codemetr-csharp-cover baseline' to remove it."));
-            }
+        foreach (var entry in recorded.Where(group => !violated.Contains(group.Key)).SelectMany(group => group))
+        {
+            // A recorded member that is not measured in this run is not proven fixed.
+            var exists = model.Members.Any(m => m.Member.Type == entry.Type && (entry.Member is null || m.Member.Name == entry.Member))
+                || (entry.Member is null && model.Types.Any(t => t.Type.FullName == entry.Type));
+            // In a complete run a member that is gone everywhere was removed; code hidden in unmeasured files is not.
+            if (exists || (input.Complete && !input.DeclaredInUnmeasuredCode(entry.Type)))
+                stale.Add(Stale(entry, null, "Recorded violation is fixed; run 'codemetr-csharp-cover baseline' to remove it."));
+        }
         return result;
     }
 

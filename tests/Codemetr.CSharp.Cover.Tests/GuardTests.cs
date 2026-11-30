@@ -74,6 +74,38 @@ public sealed class GuardTests
         Assert.True(CoverGuard.Evaluate(fixedRun with { Baseline = tightened }).Passed);
     }
 
+    [Theory]
+    [InlineData(CoverRuleIds.CrapScore, 40, 34, 45, 32, 29)]
+    [InlineData(CoverRuleIds.MemberLineCoverage, 10, 40, 5, 45, 50)]
+    public void RepeatedDebtMatchesWorstFirstInEitherDirection(string rule, double recordedWorst, double recordedNext,
+        double currentWorst, double currentNext, double unrecorded)
+    {
+        const string file = "src/Orders.cs", type = "Shop.Orders", member = "Refund(int, int)";
+        var input = Input(Model(true, true));
+        var baseline = CoverGuard.Initial(input, CoverGuard.Evaluate(input), null) with
+        {
+            Debt = [new(rule, type, member, file, recordedNext), new(rule, type, member, file, recordedWorst)],
+        };
+        Finding Current(double value) => new()
+        {
+            Rule = rule, Type = type, Member = member, File = file, Value = value,
+            Status = Finding.New, Message = "Test finding", Hint = "Test hint",
+        };
+        var stale = new List<StaleEntry>();
+        var matched = DebtMatcher.Match([Current(unrecorded), Current(currentNext), Current(currentWorst)],
+            baseline, [file], input, input.Model, stale).ToArray();
+
+        Assert.Equal([Finding.Worsened, Finding.Baselined, Finding.New], matched.Select(finding => finding.Status));
+        Assert.Equal(new double?[] { recordedWorst, recordedNext, null }, matched.Select(finding => finding.BaselineValue));
+        Assert.Equal(currentNext, Assert.Single(stale).CurrentValue);
+
+        stale.Clear();
+        Assert.Single(DebtMatcher.Match([Current(currentWorst)], baseline, [file], input, input.Model, stale));
+        var fixedDebt = Assert.Single(stale);
+        Assert.Equal(recordedNext, fixedDebt.BaselineValue);
+        Assert.Null(fixedDebt.CurrentValue);
+    }
+
     [Fact]
     public void ACoverageDropBelowTheRecordedFloorFailsAndTighteningNeverLowersIt()
     {

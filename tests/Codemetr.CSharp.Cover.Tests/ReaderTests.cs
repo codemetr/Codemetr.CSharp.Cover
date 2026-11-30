@@ -48,11 +48,15 @@ public sealed class ReaderTests
                 <FileRef uid="1" />
                 <SequencePoints>
                   <SequencePoint vc="2" sl="5" fileid="1" />
+                  <SequencePoint vc="-1" sl="5" />
                   <SequencePoint vc="0" sl="6" fileid="1" />
+                  <SequencePoint vc="999" sl="5" fileid="missing" />
+                  <SequencePoint vc="999" sl="0" />
                 </SequencePoints>
                 <BranchPoints>
                   <BranchPoint vc="1" sl="5" fileid="1" />
                   <BranchPoint vc="0" sl="5" fileid="1" />
+                  <BranchPoint vc="1" sl="7" />
                 </BranchPoints>
               </Method></Methods></Class></Classes>
             </Module></Modules></CoverageSession>
@@ -62,6 +66,8 @@ public sealed class ReaderTests
         var lines = data.Lines("/repo/src/Calc.cs")!;
         Assert.Equal(new LineHit(2, 1, 2), lines[5]);
         Assert.Equal(new LineHit(0, 0, 0), lines[6]);
+        Assert.Equal(new LineHit(0, 1, 1), lines[7]);
+        Assert.Equal(3, lines.Count);
     }
 
     [Fact]
@@ -69,7 +75,41 @@ public sealed class ReaderTests
     {
         using var dir = new TempDirectory();
         Assert.Throws<InvalidDataException>(() => CoverageReportReader.Read(dir.Write("a.xml", "<other />")));
-        Assert.Throws<InvalidDataException>(() => CoverageReportReader.Read(dir.Write("b.xml", "<coverage>")));
+        var coverage = dir.Write("coverage.xml", "<coverage>");
+        var trx = dir.Write("test.trx", "<TestRun>");
+        Assert.StartsWith($"Coverage report is not valid XML: {coverage}:", Assert.Throws<InvalidDataException>(() => CoverageReportReader.Read(coverage)).Message);
+        Assert.StartsWith($"Test result file is not valid XML: {trx}:", Assert.Throws<InvalidDataException>(() => TestCounts.ReadTrx(trx)).Message);
+    }
+
+    [Fact]
+    public void OpenCoverUsesPointFileIdsAndIgnoresPointsWithoutAResolvedSource()
+    {
+        using var dir = new TempDirectory();
+        var path = dir.Write("open-cover.xml", """
+            <CoverageSession><Modules>
+              <Module>
+                <Classes><Class><Methods><Method>
+                  <SequencePoints><SequencePoint vc="900" sl="5" fileid="1" /></SequencePoints>
+                </Method></Methods></Class></Classes>
+              </Module>
+              <Module>
+                <Files><File uid="1" fullPath="/repo/Source.cs" /><File uid="2" /></Files>
+                <Classes><Class><Methods><Method>
+                  <SequencePoints>
+                    <SequencePoint sl="5" fileid="1" />
+                    <SequencePoint vc="900" sl="5" fileid="2" />
+                  </SequencePoints>
+                  <BranchPoints><BranchPoint vc="1" sl="5" fileid="1" /></BranchPoints>
+                </Method></Methods></Class></Classes>
+              </Module>
+            </Modules></CoverageSession>
+            """);
+        var (data, _) = CoverageReportReader.Read(path);
+        var file = Assert.Single(data.Files);
+        Assert.Equal("/repo/Source.cs", file);
+        var entry = Assert.Single(data.Lines(file)!);
+        Assert.Equal(5, entry.Key);
+        Assert.Equal(new LineHit(0, 1, 1), entry.Value);
     }
 
     [Fact]

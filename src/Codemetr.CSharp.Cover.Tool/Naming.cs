@@ -8,28 +8,16 @@ internal static class TypeName
 {
     public static string Simple(string query)
     {
-        var plain = WithoutTypeParameters(query);
+        var plain = SourceTypeNames.StripGenerics(query);
         return plain[(plain.LastIndexOf('.') + 1)..];
     }
 
     public static bool Matches(string fullName, string query)
     {
-        foreach (var candidate in new[] { fullName, WithoutTypeParameters(fullName) })
-            if (candidate == query || candidate.EndsWith("." + query, StringComparison.Ordinal)) return true;
-        return Simple(fullName) == query;
-    }
-
-    static string WithoutTypeParameters(string name)
-    {
-        var result = new System.Text.StringBuilder(name.Length);
-        var depth = 0;
-        foreach (var character in name)
-        {
-            if (character == '<') depth++;
-            else if (character == '>') depth--;
-            else if (depth == 0) result.Append(character);
-        }
-        return result.ToString();
+        var suffix = "." + query;
+        if (fullName == query || fullName.EndsWith(suffix, StringComparison.Ordinal)) return true;
+        var plain = SourceTypeNames.StripGenerics(fullName);
+        return plain == query || plain.EndsWith(suffix, StringComparison.Ordinal);
     }
 }
 
