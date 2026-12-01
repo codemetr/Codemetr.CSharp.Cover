@@ -115,7 +115,9 @@ public sealed class ToolTests
         Directory.CreateSymbolicLink(Path.Combine(dir.Path, "policy-link"), policy);
         var link = Path.Combine(dir.Path, "report.json");
         File.CreateSymbolicLink(link, Path.Combine(policy, "rules.json"));
-        foreach (var output in new[] { "policy-link/rules.json", "report.json" })
+        File.CreateSymbolicLink(Path.Combine(dir.Path, "nested-report.json"),
+            Path.Combine(dir.Path, "policy-link", "rules.json"));
+        foreach (var output in new[] { "policy-link/rules.json", "report.json", "nested-report.json" })
         {
             var result = await Run(["analyze", .. Reports(dir), "--config", "policy/rules.json", "--output", output]);
             Assert.Equal(2, result.Exit);

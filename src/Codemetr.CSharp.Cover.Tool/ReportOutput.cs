@@ -23,14 +23,16 @@ internal static class ReportOutput
         return output;
     }
 
-    private static string ResolveLinks(string path)
+    private static string ResolveLinks(string path, int remainingLinks = 40)
     {
         var parent = Path.GetDirectoryName(path);
         if (parent is null) return path;
 
-        var entryPath = Path.Combine(ResolveLinks(parent), Path.GetFileName(path));
+        var entryPath = Path.Combine(ResolveLinks(parent, remainingLinks), Path.GetFileName(path));
         FileSystemInfo entry = Directory.Exists(entryPath) ? new DirectoryInfo(entryPath) : new FileInfo(entryPath);
-        return entry.LinkTarget is null ? entryPath : entry.ResolveLinkTarget(returnFinalTarget: true)!.FullName;
+        if (entry.LinkTarget is null) return entryPath;
+        if (remainingLinks == 0) throw new IOException("Too many symbolic links in a report or policy path.");
+        return ResolveLinks(entry.ResolveLinkTarget(returnFinalTarget: false)!.FullName, remainingLinks - 1);
     }
 
     internal static async Task WriteAsync(string path, CoverReport report, JsonSerializerOptions options)
