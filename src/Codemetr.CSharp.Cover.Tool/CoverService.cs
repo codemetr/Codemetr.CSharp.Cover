@@ -36,7 +36,7 @@ internal static class CoverService
 
         var git = GitState.Read(context.Root);
         var diff = DiffCollector.Collect(context, git, model, selection.IsTestSource, selection.Skipped);
-        var baselinePath = request.BaselinePath is null ? Path.Combine(context.Root, CoverBaseline.FileName) : Path.GetFullPath(request.BaselinePath, context.Root);
+        var baselinePath = request.ResolveBaseline(context.Root);
         var input = BaselineCommand.Input(context, model, evidence, diff, baselinePath);
         var result = CoverGuard.Evaluate(input);
         string? written = null;

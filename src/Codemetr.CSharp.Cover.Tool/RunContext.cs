@@ -31,7 +31,7 @@ internal sealed class RunContext
         if (!Directory.Exists(root)) throw new CoverInputException(InputErrorCodes.Usage, $"Root not found: {request.Root}");
         try
         {
-            var path = request.ConfigPath is not null ? Path.GetFullPath(request.ConfigPath, root) : Path.Combine(root, CoverConfig.FileName);
+            var path = request.ResolveConfig(root);
             var exists = request.ConfigPath is not null || File.Exists(path);
             return new RunContext
             {

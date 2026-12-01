@@ -27,6 +27,9 @@ internal sealed record CoverRequest
     public string Sort { get; init; } = "gap";
     public int Top { get; init; } = CliOptions.DefaultTop;
     public string? Member { get; init; }
+
+    internal string ResolveConfig(string root) => Path.GetFullPath(ConfigPath ?? CoverConfig.FileName, root);
+    internal string ResolveBaseline(string root) => Path.GetFullPath(BaselinePath ?? CoverBaseline.FileName, root);
 }
 
 /// <summary>Parsed command line.</summary>
@@ -72,7 +75,7 @@ internal sealed record CliOptions(string Command, CoverRequest Request, string F
 
         Output:
           --format json|text|github   stdout format (default: json)
-          --output FILE          also write the complete JSON report (no --top limit) to FILE
+          --output FILE          also write the complete JSON report to a file separate from rules and baseline
           --top N                items listed on stdout (default: 10); counts are always complete
           --member NAME          full line and branch map of matching members (simple, full or suffix name)
 

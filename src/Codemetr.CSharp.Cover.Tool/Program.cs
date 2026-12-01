@@ -57,14 +57,11 @@ internal static class Program
 
     static async Task<int> ExecuteAsync(CliOptions options, TextWriter stdout, TextWriter stderr)
     {
+        var output = ReportOutput.Resolve(options);
         var state = CoverService.Run(options.Command, options.Request);
         var report = ReportBuilder.Build(state, complete: false);
-        if (options.Output is not null)
-        {
-            var output = Path.GetFullPath(options.Output, Path.GetFullPath(options.Request.Root));
-            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-            await File.WriteAllTextAsync(output, JsonSerializer.Serialize(ReportBuilder.Build(state, complete: true), Json) + "\n");
-        }
+        if (output is not null)
+            await ReportOutput.WriteAsync(output, ReportBuilder.Build(state, complete: true), Json);
         switch (options.Format)
         {
             case CliOptions.Text: TextReport.Write(report, stdout); break;
