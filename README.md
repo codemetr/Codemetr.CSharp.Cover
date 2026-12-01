@@ -19,7 +19,7 @@ come from the `Codemetr.CSharp` library, so both tools name code the same way.
 
 ## Install and run
 
-Version **0.1.3** is available from NuGet.
+Install the published tool from NuGet.
 
 ```bash
 dotnet tool install --global Codemetr.CSharp.Cover.Tool
@@ -40,6 +40,9 @@ codemetr-csharp-cover analyze --member OrderService.Submit --format text   # ful
 
 A crash never reports success. With exit 2, stdout carries a JSON document with `inputErrors` (code, message,
 hint) and stderr repeats it.
+
+The [runnable sample](tests/fixtures/Sample/README.md) measures four test projects
+and walks through a worklist, member detail, report reuse and an uncovered change.
 
 ## Where coverage comes from
 
@@ -94,9 +97,12 @@ member. Async methods and iterators (compiler-generated state machines) map back
 ## Diff coverage
 
 `--base REF` compares against `merge-base(REF, HEAD)` plus uncommitted and untracked changes. The default is
-`diff.base` from the configuration, else `HEAD`, which means only uncommitted work and fits a local edit-and-check loop. In
-CI pass `--base origin/main` with `fetch-depth: 0`, or `--diff-file` with a unified diff. Base, merge base and head
-are in `provenance.diff`. Changed lines in generated or excluded files are a finding (`unmeasuredChange`).
+`diff.base` from the configuration, else `HEAD`, which means only uncommitted work and fits a local edit-and-check loop.
+In pull request CI, use the pull request's base commit and fetch its history.
+Use the merge group's base commit for a merge queue and the pre-push commit
+for an ordinary push. You can also pass a unified diff with `--diff-file`.
+Base, merge base and head are in `provenance.diff`. Changed lines in generated
+or excluded files are a finding (`unmeasuredChange`).
 
 ## Configuration
 
@@ -165,7 +171,7 @@ complete run.
 
 ```json
 {
-  "schema": 1, "tool": "codemetr-csharp-cover", "version": "0.1.3", "command": "check", "passed": false, "complete": true,
+  "schema": 1, "tool": "codemetr-csharp-cover", "version": "0.1.4", "command": "check", "passed": false, "complete": true,
   "provenance": {
     "source": "run", "head": "9f3c2e1", "dirty": true, "unreported": "zero",
     "testProjects": [ { "project": "tests/Shop.Tests/Shop.Tests.csproj", "platform": "vstest", "engine": "coverlet.collector",
@@ -195,7 +201,10 @@ complete run.
 
 Within `schema` 1 fields are only added and rule ids never renamed. Findings carry at most 8 line ranges and 4
 branch lines (`moreLines`, `moreBranches` count the rest). `--top` limits the lists on stdout; counts are complete,
-`--output FILE` writes the complete report including `types` with every member. `testIn` is a hint, `hotspots` are
+`--output FILE` writes the complete report including `types` with every member.
+Use a separate path such as `TestResults/cover-report.json`. The tool rejects
+the default or selected rules and baseline paths before running tests.
+`testIn` is a hint, `hotspots` are
 display strings. `--format text` prints `file:line: [status] rule: message`; `--format github` prints workflow
 annotations and a job summary.
 
@@ -214,7 +223,7 @@ Rule ids: `lineCoverage`, `branchCoverage`, `typeLineCoverage`, `memberLineCover
 
 - Local runs give fast feedback; the gate is a complete `check` in CI with the repository's configuration
   and baseline. Protect `codemetr-cover.json` and `codemetr-cover.baseline.json` with code-owner review.
-- GitHub Actions, next to `codemetr-csharp`:
+- GitHub Actions example for pull requests, using a local tool manifest.
 
 ```yaml
 - uses: actions/checkout@v4
@@ -223,8 +232,14 @@ Rule ids: `lineCoverage`, `branchCoverage`, `typeLineCoverage`, `memberLineCover
   with: { global-json-file: global.json }
 - run: dotnet tool restore
 - run: dotnet tool run codemetr-csharp check --format text
-- run: dotnet tool run codemetr-csharp-cover check --base origin/${{ github.base_ref || 'main' }} --format github --output cover.json
+- name: Check coverage
+  env:
+    BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  run: dotnet tool run codemetr-csharp-cover -- check --base "$BASE_SHA" --format github --output "$RUNNER_TEMP/codemetr-cover-report.json"
 ```
+
+See the [consumer workflow](https://github.com/codemetr/skills/blob/main/examples/codemetr-cover-guard.yml)
+for artifact upload, merge queues and pushes.
 
 ## Limits
 

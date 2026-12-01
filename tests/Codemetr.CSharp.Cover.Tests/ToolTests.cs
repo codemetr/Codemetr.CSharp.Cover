@@ -60,6 +60,74 @@ public sealed class ToolTests
     }
 
     [Fact]
+    public async Task ReservedOutputIsRejectedBeforeCollectingCoverage()
+    {
+        using var dir = new TempDirectory();
+        var result = await Run("check", "--root", dir.Path, "--reports", "missing.xml",
+            "--output", CoverConfig.FileName);
+        Assert.Equal(2, result.Exit);
+        Assert.Contains("usage", result.Out);
+        Assert.Contains("different file", result.Err);
+        Assert.False(File.Exists(Path.Combine(dir.Path, CoverConfig.FileName)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OutputCannotReplaceTheRules(bool custom)
+    {
+        using var dir = Repository();
+        var file = custom ? "policy/rules.json" : CoverConfig.FileName;
+        const string rules = """{ "rules": { "diffLineCoverage": 80 } }""";
+        dir.Write(file, rules);
+        string[] config = custom ? ["--config", file] : [];
+        var result = await Run(["analyze", .. Reports(dir), .. config, "--output", Path.Combine(dir.Path, file)]);
+        Assert.Equal(2, result.Exit);
+        Assert.Contains("usage", result.Out);
+        Assert.Equal(rules, File.ReadAllText(Path.Combine(dir.Path, file)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BaselineWithCollidingOutputDoesNotMutateTheRatchet(bool custom)
+    {
+        using var dir = Repository();
+        var file = custom ? "policy/floors.json" : CoverBaseline.FileName;
+        string[] baseline = custom ? ["--baseline", file] : [];
+        var diff = dir.Write("none.diff", "");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(dir.Path, file))!);
+        Assert.Equal(0, (await Run(["baseline", .. Reports(dir, "--diff-file", diff), .. baseline])).Exit);
+        var path = Path.Combine(dir.Path, file);
+        var before = File.ReadAllBytes(path);
+        var result = await Run(["baseline", .. Reports(dir, "--diff-file", diff), .. baseline, "--output", "./" + file]);
+        Assert.Equal(2, result.Exit);
+        Assert.Contains("usage", result.Out);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task OutputCannotReachRulesThroughADirectoryOrFileLink()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var dir = Repository();
+        const string rules = "{}";
+        dir.Write("policy/rules.json", rules);
+        var policy = Path.Combine(dir.Path, "policy");
+        Directory.CreateSymbolicLink(Path.Combine(dir.Path, "policy-link"), policy);
+        var link = Path.Combine(dir.Path, "report.json");
+        File.CreateSymbolicLink(link, Path.Combine(policy, "rules.json"));
+        File.CreateSymbolicLink(Path.Combine(dir.Path, "nested-report.json"),
+            Path.Combine(dir.Path, "policy-link", "rules.json"));
+        foreach (var output in new[] { "policy-link/rules.json", "report.json", "nested-report.json" })
+        {
+            var result = await Run(["analyze", .. Reports(dir), "--config", "policy/rules.json", "--output", output]);
+            Assert.Equal(2, result.Exit);
+            Assert.Equal(rules, File.ReadAllText(Path.Combine(policy, "rules.json")));
+        }
+    }
+
+    [Fact]
     public async Task DiffAgainstGitCountsUncommittedAndUntrackedChanges()
     {
         using var dir = Repository();
