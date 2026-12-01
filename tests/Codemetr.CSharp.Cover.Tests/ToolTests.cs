@@ -72,11 +72,12 @@ public sealed class ToolTests
     }
 
     [Theory]
-    [InlineData(CoverConfig.FileName, false)]
-    [InlineData("policy/rules.json", true)]
-    public async Task OutputCannotReplaceTheRules(string file, bool custom)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OutputCannotReplaceTheRules(bool custom)
     {
         using var dir = Repository();
+        var file = custom ? "policy/rules.json" : CoverConfig.FileName;
         const string rules = """{ "rules": { "diffLineCoverage": 80 } }""";
         dir.Write(file, rules);
         string[] config = custom ? ["--config", file] : [];
@@ -87,11 +88,12 @@ public sealed class ToolTests
     }
 
     [Theory]
-    [InlineData(CoverBaseline.FileName, false)]
-    [InlineData("policy/floors.json", true)]
-    public async Task BaselineWithCollidingOutputDoesNotMutateTheRatchet(string file, bool custom)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BaselineWithCollidingOutputDoesNotMutateTheRatchet(bool custom)
     {
         using var dir = Repository();
+        var file = custom ? "policy/floors.json" : CoverBaseline.FileName;
         string[] baseline = custom ? ["--baseline", file] : [];
         var diff = dir.Write("none.diff", "");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(dir.Path, file))!);
